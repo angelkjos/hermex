@@ -470,6 +470,58 @@ struct BottomComposerMaterialFade: View {
     }
 }
 
+/// Top counterpart to ``BottomComposerMaterialFade``: a gradient bar-material
+/// scrim pinned beneath the status bar and inline navigation title so transcript
+/// content dissolves into a blur as it scrolls up instead of colliding with the
+/// title and clock. The iOS 26 `.soft` scroll-edge effect alone was too faint for
+/// the dense transcript, so this mirrors the bottom fade for a consistent,
+/// version-agnostic treatment on both edges.
+struct TopBarMaterialFade: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Soft fade tail drawn below the bar region so content dissolves rather than
+    /// hard-clipping — matches the bottom composer fade's feel.
+    private let fadeTail: CGFloat = 44
+
+    var body: some View {
+        GeometryReader { proxy in
+            // In a navigation detail view the top safe-area inset already spans the
+            // status bar plus the inline navigation bar, i.e. exactly the region we
+            // want fully opaque before the gradient tail begins.
+            let barRegion = proxy.safeAreaInsets.top
+            let total = max(barRegion + fadeTail, 1)
+            let opaqueFraction = min(max(barRegion / total, 0), 1)
+
+            ZStack {
+                Rectangle()
+                    .fill(.bar)
+
+                if colorScheme == .dark {
+                    Rectangle()
+                        .fill(Color.black.opacity(0.58))
+                }
+            }
+            .frame(height: total)
+            .mask(
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black, location: opaqueFraction),
+                        .init(color: .black.opacity(0.24), location: (opaqueFraction + 1) / 2),
+                        .init(color: .clear, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct StreamRecoveryStatusView: View {
     let state: ActiveStreamRecoveryState
 

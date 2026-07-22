@@ -535,6 +535,8 @@ struct ChatView: View {
             }
             .animation(ChatMotion.quickState(reduceMotion: reduceMotion), value: viewModel.showsListenPlaybackBar)
 
+            TopBarMaterialFade()
+
             BottomComposerMaterialFade(composerHeight: composerHeight)
 
             composerAccessoryStack
