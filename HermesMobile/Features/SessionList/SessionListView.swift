@@ -205,7 +205,6 @@ struct SessionListView: View {
                 openPendingSharedImportIfNeeded()
                 openPendingDeepLinkedSessionIfNeeded()
                 openRequestedNewChatIfNeeded()
-                refreshAfterReturningIfNeeded()
             }
             .onChange(of: pendingSharedImport) {
                 openPendingSharedImportIfNeeded()
@@ -225,6 +224,8 @@ struct SessionListView: View {
                 if case .newChat = oldValue {
                     viewModel.removeEmptySidebarPlaceholders()
                 }
+
+                refreshAfterReturningToHomeIfNeeded(from: oldValue, to: newValue)
             }
             .refreshable {
                 await refreshSessionsAndActiveProfile()
@@ -934,8 +935,21 @@ struct SessionListView: View {
         isSearchFocused = true
     }
 
-    private func refreshAfterReturningIfNeeded() {
-        guard didCompleteInitialLoad else { return }
+    /// Refreshes the session list when the user returns to the home list from a
+    /// pushed destination (a chat, the new-chat composer, or a utility screen).
+    ///
+    /// `NavigationStack` keeps the root list in the hierarchy while a destination
+    /// is pushed, so the list's `.onAppear` does not re-fire on pop — a chat that
+    /// just began streaming would otherwise stay stale (no green "running" dot)
+    /// until a manual pull-to-refresh. Popping clears `destination` back to nil
+    /// via `navigationDestinationBinding`, so the non-nil → nil edge is the
+    /// reliable "back on the home screen" signal. Only firing on that edge keeps
+    /// leaving home (nil → destination) from triggering a redundant load.
+    private func refreshAfterReturningToHomeIfNeeded(
+        from oldValue: SessionNavigationDestination?,
+        to newValue: SessionNavigationDestination?
+    ) {
+        guard didCompleteInitialLoad, oldValue != nil, newValue == nil else { return }
 
         Task {
             await refreshSessionsAndActiveProfile()
